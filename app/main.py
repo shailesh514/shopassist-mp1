@@ -50,6 +50,12 @@ def health():
     return {"status": "ok", "model": agent.MODEL, "gateway": agent.GATEWAY_URL,
             "memory": memory.STRATEGY, "keep_turns": memory.KEEP_TURNS, "tools": sorted(TOOLS)}
 
+# The model sometimes uses look-alike characters (e.g. a non-breaking hyphen in ORD-10231)
+PLAIN_CHARS = str.maketrans({"\u2010": "-", "\u2011": "-", "\u00a0": " ", "\u202f": " ", "\u2019": "'"})
+
+
+def plain(text: str) -> str:
+    return text.translate(PLAIN_CHARS)
 
 def build_messages(history: list, message: str) -> list:
     return [SystemMessage(SYSTEM), *memory.trim(history, agent.get_llm()), HumanMessage(message)]
@@ -59,6 +65,7 @@ def build_messages(history: list, message: str) -> list:
 def chat(req: ChatRequest):
     history = SESSIONS.setdefault(req.session_id, [])
     answer, steps = agent.run_turn(agent.get_llm(), build_messages(history, req.message))
+    answer = plain(answer)
     history += [HumanMessage(req.message), AIMessage(answer)]
     return ChatResponse(session_id=req.session_id, answer=answer, tool_steps=steps, turns=len(history) // 2)
 
@@ -74,6 +81,7 @@ def chat_stream(req: ChatRequest):
 
     def events():
         for kind, text in agent.stream_turn(agent.get_llm(), messages):
+            text = plain(text)
             if kind == "done":
                 history.extend([HumanMessage(req.message), AIMessage(text)])
             yield sse(kind, {"text": text})
