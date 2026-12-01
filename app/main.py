@@ -4,11 +4,12 @@ Run locally (gateway running, .env present):   uv run uvicorn app.main:app --por
 Run everything in Docker:                     docker compose up --build   (see README.md)
 """
 import json
+import re
 
 from fastapi import FastAPI
 from fastapi.responses import StreamingResponse
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from app import agent, memory
 from app.tools import TOOLS
@@ -19,9 +20,21 @@ SESSIONS: dict[str, list] = {}             # session_id -> messages. In RAM: a r
 app = FastAPI(title="ShopAssist", version="mp1")
 
 
+# Fake role blocks typed by a customer, e.g. <system>...</system> (also if never closed)
+FAKE_BLOCK = re.compile(r"<\s*(system|assistant|tool)\b[^>]*>.*?(?:<\s*/\s*\1\s*>|\Z)", re.IGNORECASE | re.DOTALL)
+# Stray opening or closing tags left behind
+FAKE_TAG = re.compile(r"<\s*/?\s*(?:system|assistant|tool|customer)\b[^>]*>", re.IGNORECASE)
+
+
 class ChatRequest(BaseModel):
     session_id: str = Field(min_length=1, max_length=64)
     message: str = Field(min_length=1, max_length=2000)
+
+    @field_validator("message")
+    @classmethod
+    def remove_fake_tags(cls, text: str) -> str:
+        cleaned = FAKE_TAG.sub("", FAKE_BLOCK.sub("", text)).strip()
+        return cleaned or "(empty message)"
 
 
 class ChatResponse(BaseModel):
