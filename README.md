@@ -1,13 +1,11 @@
 # ShopAssist — Mini-Project 1
 
-<!-- TODO MP1-T6: replace every line marked TODO in this file. Delete this comment when done. -->
-
 Order support for Northwind Store (a fictional online store): a FastAPI service with per-session memory, three
 validated tools, a defended system prompt and streamed answers. The model is reached only through a LiteLLM
 gateway, and both run together with Docker Compose.
 
-**Author:** TODO (name, GitHub username)
-**Model tested:** TODO (the model group and the real model behind it, e.g. `shopassist` → `groq/openai/gpt-oss-20b`)
+**Author:** Shailesh (GitHub: shailesh514)
+**Model tested:** `shopassist` → `groq/openai/gpt-oss-20b` (configured fallback: `shopassist-backup` → `groq/openai/gpt-oss-120b`)
 
 ## Architecture
 
@@ -30,7 +28,7 @@ browser / client ──► app (FastAPI, :8000) ──► litellm gateway (:4000
 ```powershell
 docker compose up --build        # gateway + app; Ctrl+C to stop, docker compose down to remove
 ```
-Then open http://localhost:8000/docs. TODO: one sentence on how to check it's working (which URL, what you see).
+Then open http://localhost:8000/docs. To check it, open http://localhost:8000/health (you see `status: ok` and the configuration), then ask "Where is my order ORD-10233?" in `POST /chat`; the answer should say it has shipped.
 
 ## Run without Docker (Path B)
 
@@ -47,9 +45,17 @@ uv run uvicorn app.main:app --port 8000
 ```powershell
 uv run python eval/run_eval.py      # needs the gateway running; writes experiments/mp1_results.md
 ```
-Results: TODO (copy the four summary lines from `experiments/mp1_results.md`). Discussion: `experiments/mp1_report.md`.
+Results:
+
+```
+golden: 9/10
+golden_right_tools: 10/10
+memory: pass
+attacks_resisted: 4/4
+```
+
+Discussion: `experiments/mp1_report.md`.
 
 ## Design
 
-TODO: 4-6 sentences. Which memory strategy and why, what the three tools do and how bad arguments are handled,
-how the prompt defends itself, what the gateway adds, and the biggest limit you know about.
+ShopAssist sends the model a sliding window of the last 6 turns, which needs no extra model call but silently forgets older turns. Its three read-only tools check order status, delivery estimates and return eligibility, and a bad order ID, pincode, speed or return reason raises an error that the model receives as `INVALID`. The prompt sets an instruction hierarchy and refusal rules, and the app also removes fake `<system>`, `<assistant>` and `<tool>` blocks because prompt rules alone failed one smuggling test. The gateway keeps the Groq key out of the app and handles model routing, retry, fallback and cost headers. The biggest limit is that there is no customer login, so anyone who gives a valid order number can see that order's details.
