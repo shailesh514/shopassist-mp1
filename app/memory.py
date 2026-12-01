@@ -4,7 +4,7 @@ Session 19 measured three strategies on a 17-turn conversation: send everything 
 window (flat cost, forgets early turns silently), and a summary (recovers recall, but costs an extra call and can
 summarise wrongly). Your server talks to many customers, so "send everything" is not an option.
 
-TODO MP1-T4 choice: a sliding window of 6 earlier turns. It needs no extra model call, but it silently forgets anything
+A sliding window of 6 earlier turns. It needs no extra model call, but it silently forgets anything
 older. See experiments/mp1_report.md, section 3. Override without changing code:  MEMORY=window KEEP_TURNS=6.
 """
 import os
